@@ -46,16 +46,18 @@ function CopyButton({ getText }: { getText: () => string }) {
 }
 
 export function BulletComparison({ experience, jdText }: Props) {
-  const [localExperience, setLocalExperience] = useState<ExperienceEntry[]>(experience);
+  const [localExperience, setLocalExperience] = useState<ExperienceEntry[]>(experience ?? []);
   const [bulletStates, setBulletStates] = useState<Record<string, BulletActionState>>({});
+  const [bulletInstructions, setBulletInstructions] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    setLocalExperience(experience);
+    setLocalExperience(experience ?? []);
     setBulletStates({});
+    setBulletInstructions({});
   }, [experience]);
 
   const runBulletAction = useCallback(
-    async (ei: number, bi: number, action: "shorter" | "rewrite") => {
+    async (ei: number, bi: number, action: "shorter" | "rewrite", customInstruction?: string) => {
       const key = `${ei}-${bi}`;
       const bullet = localExperience[ei]?.bullets[bi]?.rewritten;
       if (!bullet || bullet === "Needs user input") return;
@@ -64,7 +66,7 @@ export function BulletComparison({ experience, jdText }: Props) {
         const res = await fetch("/api/bullet-action", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ bullet, action, jdText }),
+          body: JSON.stringify({ bullet, action, jdText, customInstruction }),
         });
         const data = await res.json();
         if (data.result) {
@@ -145,29 +147,57 @@ export function BulletComparison({ experience, jdText }: Props) {
                         : bullet.rewritten}
                     </p>
                     {!isNeedsInput && !isLoading && (
-                      <div className="flex gap-2 mt-3">
-                        <CopyButton getText={() => localExperience[ei].bullets[bi].rewritten} />
-                        <button
-                          onClick={() => runBulletAction(ei, bi, "shorter")}
-                          disabled={isLoading}
-                          className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-[#d8c8b8] text-[#a68a64] hover:text-[#7f5539] hover:border-[#7f5539] bg-white transition-all duration-150 disabled:opacity-40"
-                        >
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M4 9h16M4 15h10" />
-                          </svg>
-                          Shorter
-                        </button>
-                        <button
-                          onClick={() => runBulletAction(ei, bi, "rewrite")}
-                          disabled={isLoading}
-                          className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-[#d8c8b8] text-[#a68a64] hover:text-[#656d4a] hover:border-[#656d4a] bg-white transition-all duration-150 disabled:opacity-40"
-                        >
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-3.1" />
-                          </svg>
-                          Rewrite
-                        </button>
-                      </div>
+                      <>
+                        <div className="flex gap-2 mt-3">
+                          <CopyButton getText={() => localExperience[ei].bullets[bi].rewritten} />
+                          <button
+                            onClick={() => runBulletAction(ei, bi, "shorter")}
+                            disabled={isLoading}
+                            className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-[#d8c8b8] text-[#a68a64] hover:text-[#7f5539] hover:border-[#7f5539] bg-white transition-all duration-150 disabled:opacity-40"
+                          >
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M4 9h16M4 15h10" />
+                            </svg>
+                            Shorter
+                          </button>
+                          <button
+                            onClick={() => runBulletAction(ei, bi, "rewrite")}
+                            disabled={isLoading}
+                            className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border border-[#d8c8b8] text-[#a68a64] hover:text-[#656d4a] hover:border-[#656d4a] bg-white transition-all duration-150 disabled:opacity-40"
+                          >
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-3.1" />
+                            </svg>
+                            Rewrite
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                          <input
+                            type="text"
+                            value={bulletInstructions[key] ?? ""}
+                            onChange={(e) =>
+                              setBulletInstructions((prev) => ({ ...prev, [key]: e.target.value }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !isLoading && bulletInstructions[key]?.trim()) {
+                                runBulletAction(ei, bi, "rewrite", bulletInstructions[key]);
+                              }
+                            }}
+                            placeholder="Custom instruction… (optional)"
+                            className="flex-1 text-xs px-3 py-1.5 rounded-md border border-[#e6d9ce] bg-[#faf7f4] text-[#414833] placeholder-[#c4ad98] focus:outline-none focus:border-[#a68a64] transition-colors"
+                          />
+                          <button
+                            onClick={() => runBulletAction(ei, bi, "rewrite", bulletInstructions[key])}
+                            disabled={isLoading || !bulletInstructions[key]?.trim()}
+                            title="Rewrite with this instruction"
+                            className="flex items-center px-2.5 py-1.5 rounded-md border border-[#d8c8b8] text-[#656d4a] hover:bg-[#656d4a] hover:text-white hover:border-[#656d4a] bg-white transition-all duration-150 disabled:opacity-30"
+                          >
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                              <line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" />
+                            </svg>
+                          </button>
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>

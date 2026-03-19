@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT, buildUserPrompt, buildRefinementPrompt } from "@/lib/prompts";
-import type { TailorRequest, TailorResult, ModelMode } from "@/lib/types";
+import type { TailorRequest, TailorResult, ModelMode, ExperienceEntry } from "@/lib/types";
 
 // ─── Model constants (edit here to update model IDs) ───────────────────────
 const MODELS = {
@@ -72,6 +72,22 @@ export async function POST(req: NextRequest) {
         .replace(/```\s*$/i, "")
         .trim();
       result = JSON.parse(cleaned);
+      // Normalize — guarantee all nested arrays exist regardless of what Claude returned
+      result.jdKeywords = {
+        keySkills: result.jdKeywords?.keySkills ?? [],
+        keyResponsibilities: result.jdKeywords?.keyResponsibilities ?? [],
+        atsTerms: result.jdKeywords?.atsTerms ?? [],
+      };
+      result.tailoringNotes = {
+        jdFocus: result.tailoringNotes?.jdFocus ?? "",
+        strengthened: result.tailoringNotes?.strengthened ?? [],
+        insufficient: result.tailoringNotes?.insufficient ?? [],
+        suggestUserInput: result.tailoringNotes?.suggestUserInput ?? [],
+      };
+      result.rewrittenExperience = (result.rewrittenExperience ?? []).map(
+        (entry: ExperienceEntry) => ({ ...entry, bullets: entry.bullets ?? [] })
+      );
+      result.finalText = result.finalText ?? "";
     } catch {
       console.error("Failed to parse Claude response:", responseText);
       return NextResponse.json(

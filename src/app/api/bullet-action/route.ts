@@ -9,10 +9,11 @@ const SYSTEM_PROMPT =
 
 export async function POST(req: NextRequest) {
   try {
-    const { bullet, action, jdText } = (await req.json()) as {
+    const { bullet, action, jdText, customInstruction } = (await req.json()) as {
       bullet: string;
       action: "shorter" | "rewrite";
       jdText?: string;
+      customInstruction?: string;
     };
 
     if (!bullet || !action) {
@@ -23,7 +24,10 @@ export async function POST(req: NextRequest) {
     if (action === "shorter") {
       userPrompt = `Make this resume bullet more concise while preserving its full meaning and all facts. Do not remove any substantive content — only trim filler words and redundant phrasing. Return only the revised bullet.\n\nBullet: ${bullet}`;
     } else {
-      userPrompt = `Rewrite this resume bullet to be stronger and more impactful. Keep all facts intact. Use a concrete action verb. No buzzwords (no "leverage", "data-driven", "strategic", "synergy", etc.). Stay within 120% of the original length. Return only the revised bullet.\n\nBullet: ${bullet}${jdText ? `\n\nJob Description (for context — mirror relevant keywords naturally):\n${jdText.slice(0, 1500)}` : ""}`;
+      const instructionPrefix = customInstruction?.trim()
+        ? `User instruction: ${customInstruction.trim()}\n\n`
+        : "";
+      userPrompt = `${instructionPrefix}Rewrite this resume bullet to be stronger and more impactful. Keep all facts intact. Use a concrete action verb. No buzzwords (no "leverage", "data-driven", "strategic", "synergy", etc.). Stay within 120% of the original length. Return only the revised bullet.\n\nBullet: ${bullet}${jdText ? `\n\nJob Description (for context — mirror relevant keywords naturally):\n${jdText.slice(0, 1500)}` : ""}`;
     }
 
     const message = await client.messages.create({
